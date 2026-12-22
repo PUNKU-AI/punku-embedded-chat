@@ -120,6 +120,7 @@ function createChatElement() {
             z_index: "number",
             look_revision: "string",
             look_unset: "json",
+            cookieless: "boolean",
         },
     }) as unknown as ChatElementClass;
 
@@ -158,7 +159,9 @@ function createChatElement() {
                 }
             };
 
-            const cached = readCachedLook(hostUrl, flowId);
+            // Cookieless mode never reads or writes the stored look: the first look waits for the server.
+            const cookieless = this.getAttribute("cookieless") === "true";
+            const cached = cookieless ? null : readCachedLook(hostUrl, flowId);
             // A first visit waits a short time for the look, so that the default look does not flash.
             const reveal = cached ? () => undefined : this.hideWhileLoading();
             if (cached) {
@@ -171,14 +174,14 @@ function createChatElement() {
                 window.clearTimeout(timer);
                 if (look === "hidden") {
                     // The key was rotated or the widget removed: no chat on this page.
-                    clearCachedLook(hostUrl, flowId);
+                    if (!cookieless) clearCachedLook(hostUrl, flowId);
                     this.style.display = "none";
                     console.warn("punku-chat: this embed code is no longer valid. Copy the new embed code from PUNKU.AI.");
                     return;
                 }
                 if (look) {
                     showLook(look);
-                    writeCachedLook(hostUrl, flowId, look);
+                    if (!cookieless) writeCachedLook(hostUrl, flowId, look);
                 }
                 reveal();
             });
