@@ -395,6 +395,7 @@ export default function ChatMessage({
   feedback,
   api_key,
   publishable_key,
+  cookieless = false,
   flow_id,
   session_ref,
   additional_headers,
@@ -415,6 +416,8 @@ export default function ChatMessage({
   api_key?: string;
   /** The widget's public key. With the flow and session it gets the visitor token for the feedback. */
   publishable_key?: string;
+  /** Cookieless mode: a session id from the server stays in memory. */
+  cookieless?: boolean;
   flow_id?: string;
   session_ref?: { current: string };
   additional_headers?: {[key: string]: string};
@@ -561,7 +564,7 @@ export default function ChatMessage({
           feedbackValue,
           api_key,
           additional_headers,
-          flow_id && session_ref ? { flowId: flow_id, sessionId: session_ref, publishableKey: publishable_key } : undefined
+          flow_id && session_ref ? { flowId: flow_id, sessionId: session_ref, publishableKey: publishable_key, cookieless } : undefined
         );
         // console.log(`Feedback sent: ${feedbackValue} (positive_feedback: ${type === 'thumbsUp' ? 'true' : 'false'})`);
       } catch (error) {
