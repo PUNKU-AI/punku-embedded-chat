@@ -1,3 +1,6 @@
+// Cookieless mode: "shown" is remembered here for the page's life, never in sessionStorage.
+const shownInMemory = new Set<string>();
+
 export class ClosedWidgetHintStorage {
   private static readonly STORAGE_PREFIX = 'punku-chat-hint-shown';
 
@@ -26,7 +29,10 @@ export class ClosedWidgetHintStorage {
    * Whether the closed-widget hint was already shown during this browsing session.
    * Falls back to false (hint shows again) when sessionStorage is unavailable.
    */
-  static hasBeenShown(flowId: string): boolean {
+  static hasBeenShown(flowId: string, cookieless = false): boolean {
+    if (cookieless) {
+      return shownInMemory.has(this.getStorageKey(flowId));
+    }
     if (!this.isStorageAvailable()) {
       return false;
     }
@@ -41,7 +47,11 @@ export class ClosedWidgetHintStorage {
   /**
    * Remember that the closed-widget hint was shown during this browsing session.
    */
-  static markShown(flowId: string): void {
+  static markShown(flowId: string, cookieless = false): void {
+    if (cookieless) {
+      shownInMemory.add(this.getStorageKey(flowId));
+      return;
+    }
     if (!this.isStorageAvailable()) {
       return;
     }
@@ -52,4 +62,9 @@ export class ClosedWidgetHintStorage {
       // Storage write failed; the hint will show again on the next page.
     }
   }
+}
+
+/** Tests only: forget the hints remembered in memory. */
+export function resetClosedWidgetHintMemoryForTests(): void {
+  shownInMemory.clear();
 }
