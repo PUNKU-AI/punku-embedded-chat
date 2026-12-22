@@ -1,4 +1,4 @@
-import { ClosedWidgetHintStorage } from './closedWidgetHintStorage';
+import { ClosedWidgetHintStorage, resetClosedWidgetHintMemoryForTests } from './closedWidgetHintStorage';
 
 describe('ClosedWidgetHintStorage', () => {
   beforeEach(() => {
@@ -45,5 +45,27 @@ describe('ClosedWidgetHintStorage', () => {
       });
 
     expect(ClosedWidgetHintStorage.hasBeenShown('flow-a')).toBe(false);
+  });
+});
+
+describe('ClosedWidgetHintStorage in cookieless mode', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    resetClosedWidgetHintMemoryForTests();
+    jest.restoreAllMocks();
+  });
+
+  it('remembers the shown hint in memory only', () => {
+    const setItem = jest.spyOn(Storage.prototype, 'setItem');
+    const getItem = jest.spyOn(Storage.prototype, 'getItem');
+
+    expect(ClosedWidgetHintStorage.hasBeenShown('flow-a', true)).toBe(false);
+    ClosedWidgetHintStorage.markShown('flow-a', true);
+
+    expect(ClosedWidgetHintStorage.hasBeenShown('flow-a', true)).toBe(true);
+    expect(ClosedWidgetHintStorage.hasBeenShown('flow-b', true)).toBe(false);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(getItem).not.toHaveBeenCalled();
+    expect(window.sessionStorage.length).toBe(0);
   });
 });
