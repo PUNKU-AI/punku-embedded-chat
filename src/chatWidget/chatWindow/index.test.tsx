@@ -1300,7 +1300,8 @@ describe('ChatWindow', () => {
           undefined,
           'test-api-key',
           undefined,
-          undefined
+          undefined,
+          false
         );
       });
     });
@@ -1404,7 +1405,8 @@ describe('ChatWindow', () => {
           undefined,
           'test-api-key',
           undefined,
-          undefined
+          undefined,
+          false
         );
       });
       expect(addMessage).toHaveBeenCalledWith({

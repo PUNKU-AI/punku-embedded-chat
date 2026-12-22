@@ -1,5 +1,12 @@
 /** @jest-environment-options {"url":"http://localhost"} */
-import { SessionStorage, StoredSession, SessionConfig } from './sessionStorage';
+import {
+  MemorySessionStorage,
+  resetMemorySessionsForTests,
+  SessionStorage,
+  sessionStore,
+  StoredSession,
+  SessionConfig,
+} from './sessionStorage';
 
 // Mock uuid with CommonJS-compatible approach
 jest.mock('uuid', () => {
@@ -494,5 +501,61 @@ describe('SessionStorage', () => {
       // After cleanup, the key should have been removed
       expect(removeItemSpy).toHaveBeenCalled();
     });
+  });
+});
+
+describe('MemorySessionStorage (cookieless mode)', () => {
+  const flowId = 'test-flow-id';
+  let setItem: jest.SpyInstance;
+  let getItem: jest.SpyInstance;
+
+  beforeEach(() => {
+    resetMemorySessionsForTests();
+    // The SessionStorage tests above replace window.localStorage with a plain object.
+    setItem = jest.spyOn(window.localStorage, 'setItem');
+    getItem = jest.spyOn(window.localStorage, 'getItem');
+  });
+
+  afterEach(() => {
+    setItem.mockRestore();
+    getItem.mockRestore();
+  });
+
+  it('reads a saved session back without touching localStorage', () => {
+    const store = sessionStore(true);
+    expect(store).toBe(MemorySessionStorage);
+
+    const created = store.getOrCreateSession(flowId);
+    expect(store.updateMessages(flowId, [{ message: 'Hallo', isSend: true }])).toBe(true);
+    expect(store.updateSessionId(flowId, 'server-session')).toBe(true);
+
+    const stored = store.getStoredSession(flowId);
+    expect(created.isNewSession).toBe(true);
+    expect(stored?.sessionId).toBe('server-session');
+    expect(stored?.messages).toEqual([{ message: 'Hallo', isSend: true }]);
+    expect(store.getOrCreateSession(flowId)).toMatchObject({ sessionId: 'server-session', isNewSession: false });
+    expect(setItem).not.toHaveBeenCalled();
+    expect(getItem).not.toHaveBeenCalled();
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('forgets a cleared session and cleans up expired ones in memory', () => {
+    const store = sessionStore(true);
+    store.getOrCreateSession(flowId);
+    store.clearSession(flowId);
+    expect(store.getStoredSession(flowId)).toBeNull();
+
+    store.getOrCreateSession(flowId, undefined, { expiryHours: 1 });
+    const session = store.getStoredSession(flowId) as StoredSession;
+    session.expiresAt = Date.now() - 1;
+    MemorySessionStorage.saveSession(session);
+    store.cleanupExpiredSessions();
+    expect(store.getStoredSession(flowId)).toBeNull();
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('uses localStorage without the attribute', () => {
+    expect(sessionStore(false)).toBe(SessionStorage);
+    expect(sessionStore(undefined)).toBe(SessionStorage);
   });
 });

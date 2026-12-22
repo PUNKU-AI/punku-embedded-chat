@@ -90,6 +90,7 @@ export async function sendMessage(
   api_key?: string, 
   additional_headers?: {[key:string]:string}, 
   publishable_key?: string,
+  cookieless?: boolean,
 ){
   let data: any = {input_type, input_value: message, output_type}
   
@@ -107,7 +108,7 @@ export async function sendMessage(
   const url = `${baseUrl}/api/v1/run/${flowId}`;
   const credentials: WidgetCredentials = {
     hostUrl: baseUrl, flowId, sessionId, publishableKey: publishable_key, apiKey: api_key,
-    additionalHeaders: additional_headers,
+    additionalHeaders: additional_headers, cookieless,
   };
 
     const response = await fetchWithWidgetAuth(credentials, (authHeaders) => {
@@ -152,6 +153,7 @@ export async function sendMessage(
     onStreamEnd?: (terminal?: StreamTerminal) => void,
     onStreamError?: (error: any) => void,
     publishable_key?: string,
+    cookieless?: boolean,
   ){
     let data: any = {input_type, input_value: message, output_type}
       
@@ -169,7 +171,7 @@ export async function sendMessage(
       const url = `${baseUrl}/api/v1/run/${flowId}?stream=true`
       const credentials: WidgetCredentials = {
         hostUrl: baseUrl, flowId, sessionId, publishableKey: publishable_key, apiKey: api_key,
-        additionalHeaders: additional_headers,
+        additionalHeaders: additional_headers, cookieless,
       };
     
       // console.log('🚀 Starting streaming request to:', url);
@@ -299,6 +301,7 @@ export interface FeedbackWidgetContext {
   flowId: string;
   sessionId: { current: string };
   publishableKey?: string;
+  cookieless?: boolean;
 }
 
 export async function sendFeedback(
@@ -343,6 +346,7 @@ export async function sendFeedback(
           publishableKey: widget.publishableKey,
           apiKey: api_key,
           additionalHeaders: additional_headers,
+          cookieless: widget.cookieless,
         },
         send
       )

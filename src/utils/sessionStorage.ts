@@ -18,7 +18,15 @@ export interface SessionConfig {
   idleExpiryHours?: number;
 }
 
+/** The part of the Web Storage API that a session store uses. */
+export type SessionBackend = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
+
 export class SessionStorage {
+  /** Where the sessions live: the page's localStorage. `MemorySessionStorage` keeps them in memory. */
+  protected static backend(): SessionBackend {
+    return localStorage;
+  }
+
   private static readonly STORAGE_PREFIX = 'punku-chat-session';
   private static readonly DEFAULT_EXPIRY_HOURS = 24; // 1 day
   private static readonly DEFAULT_IDLE_EXPIRY_HOURS = 0.5 // 30 minutes
@@ -42,13 +50,13 @@ export class SessionStorage {
   }
 
   /**
-   * Check if localStorage is available
+   * Check if the storage is available
    */
   private static isStorageAvailable(): boolean {
     try {
       const test = '__storage_test__';
-      localStorage.setItem(test, test);
-      localStorage.removeItem(test);
+      this.backend().setItem(test, test);
+      this.backend().removeItem(test);
       return true;
     } catch {
       return false;
@@ -66,7 +74,7 @@ export class SessionStorage {
 
     try {
       const storageKey = this.getStorageKey(flowId);
-      const storedData = localStorage.getItem(storageKey);
+      const storedData = this.backend().getItem(storageKey);
 
       if (!storedData) {
         return null;
@@ -100,7 +108,7 @@ export class SessionStorage {
 
     try {
       const storageKey = this.getStorageKey(session.flowId, session.domain);
-      localStorage.setItem(storageKey, JSON.stringify(session));
+      this.backend().setItem(storageKey, JSON.stringify(session));
       return true;
     } catch (error) {
       console.warn('Failed to save session to localStorage:', error);
@@ -199,7 +207,7 @@ export class SessionStorage {
 
     try {
       const storageKey = this.getStorageKey(flowId);
-      localStorage.removeItem(storageKey);
+      this.backend().removeItem(storageKey);
     } catch (error) {
       console.warn('Failed to clear session from localStorage:', error);
     }
@@ -279,10 +287,11 @@ export class SessionStorage {
     try {
       const keysToRemove: string[] = [];
 
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
+      const store = this.backend();
+      for (let i = 0; i < store.length; i++) {
+        const key = store.key(i);
         if (key && key.startsWith(this.STORAGE_PREFIX)) {
-          const stored = localStorage.getItem(key);
+          const stored = store.getItem(key);
           if (stored) {
             try {
               const session = JSON.parse(stored) as StoredSession;
@@ -297,9 +306,44 @@ export class SessionStorage {
         }
       }
 
-      keysToRemove.forEach(key => localStorage.removeItem(key));
+      keysToRemove.forEach(key => store.removeItem(key));
     } catch (error) {
       console.warn('Failed to cleanup expired sessions:', error);
     }
   }
+}
+
+// Cookieless mode (`cookieless="true"`): the sessions live in this map for the page's life, under the
+// same keys as in localStorage. A reload starts a new chat.
+const memorySessions = new Map<string, string>();
+
+const memoryBackend: SessionBackend = {
+  getItem: (key) => memorySessions.get(key) ?? null,
+  setItem: (key, value) => {
+    memorySessions.set(key, String(value));
+  },
+  removeItem: (key) => {
+    memorySessions.delete(key);
+  },
+  key: (index) => Array.from(memorySessions.keys())[index] ?? null,
+  get length() {
+    return memorySessions.size;
+  },
+};
+
+/** The same API as `SessionStorage`, without any browser storage. */
+export class MemorySessionStorage extends SessionStorage {
+  protected static backend(): SessionBackend {
+    return memoryBackend;
+  }
+}
+
+/** The session store of a widget: in memory in cookieless mode, else localStorage. */
+export function sessionStore(cookieless?: boolean): typeof SessionStorage {
+  return cookieless ? MemorySessionStorage : SessionStorage;
+}
+
+/** Tests only: forget the sessions kept in memory. */
+export function resetMemorySessionsForTests(): void {
+  memorySessions.clear();
 }

@@ -300,6 +300,49 @@ describe('punku-chat with a public key', () => {
     warn.mockRestore();
   });
 
+  it('cookieless mode never reads, writes or clears the stored look', async () => {
+    writeCachedLook(HOST, FLOW, { window_title: 'Stored title' });
+    const getItem = jest.spyOn(Storage.prototype, 'getItem');
+    const setItem = jest.spyOn(Storage.prototype, 'setItem');
+    mockFetch.mockImplementation((url: string) =>
+      Promise.resolve(
+        String(url).includes('/api/v1/widget/config')
+          ? answer(200, { attributes: { window_title: 'Fresh title' } })
+          : answer(404, { detail: 'Not Found' })
+      )
+    );
+    const chat = element({ host_url: HOST, flow_id: FLOW, publishable_key: PUBLIC_KEY, cookieless: 'true' });
+
+    document.body.appendChild(chat);
+    // Like a first visit: no stored look, so the widget waits for the server.
+    expect(chat.getAttribute('window_title')).toBeNull();
+    expect(chat.style.opacity).toBe('0');
+    await settle();
+
+    expect(chat.getAttribute('window_title')).toBe('Fresh title');
+    expect(getItem).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    getItem.mockRestore();
+    setItem.mockRestore();
+    expect(readCachedLook(HOST, FLOW)).toEqual({ window_title: 'Stored title' });
+  });
+
+  it('cookieless mode keeps the stored look of another embed when the key was rotated', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    writeCachedLook(HOST, FLOW, { window_title: 'Old title' });
+    const removeItem = jest.spyOn(Storage.prototype, 'removeItem');
+    mockFetch.mockImplementation(() => Promise.resolve(answer(404, { detail: 'widget_not_available' })));
+    const chat = element({ host_url: HOST, flow_id: FLOW, publishable_key: PUBLIC_KEY, cookieless: 'true' });
+
+    document.body.appendChild(chat);
+    await settle();
+
+    expect(chat.style.display).toBe('none');
+    expect(removeItem).not.toHaveBeenCalled();
+    removeItem.mockRestore();
+    warn.mockRestore();
+  });
+
   it('an embed code without a public key reads no look and is never hidden', () => {
     const chat = element({ host_url: HOST, flow_id: FLOW, api_key: 'sk-' + 'c'.repeat(24) });
 

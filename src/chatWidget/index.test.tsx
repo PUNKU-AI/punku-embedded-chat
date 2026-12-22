@@ -134,8 +134,8 @@ jest.mock('./chatWindow', () => {
 });
 
 // Mock SessionStorage
-jest.mock('../utils/sessionStorage', () => ({
-  SessionStorage: {
+jest.mock('../utils/sessionStorage', () => {
+  const SessionStorage = {
     getOrCreateSession: jest.fn(() => ({
       sessionId: 'mock-session-id',
       messages: [],
@@ -153,8 +153,10 @@ jest.mock('../utils/sessionStorage', () => ({
     isSessionExpired: jest.fn(() => false),
     updateMessages: jest.fn(() => true),
     clearSession: jest.fn()
-  }
-}));
+  };
+  // The widget picks its store with sessionStore(); the mock store serves both modes.
+  return { SessionStorage, sessionStore: () => SessionStorage };
+});
 
 // Mock detectBrowserLanguage
 jest.mock('./utils', () => ({

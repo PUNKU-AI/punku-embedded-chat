@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import ChatTrigger from "./chatTrigger";
 import ChatWindow from "./chatWindow";
 import { ChatMessageType, LoadingMessages } from "../types/chatWidget";
-import { SessionStorage, SessionConfig } from "../utils/sessionStorage";
+import { SessionConfig, sessionStore } from "../utils/sessionStorage";
 import { ClosedWidgetHintStorage } from "../utils/closedWidgetHintStorage";
 import { Language, toLanguage, translations } from "../translations";
 import { chooseLanguage, safeAreaGap, subscribeVisualViewport, ViewportEdge, VisualViewportBox, watchPageZoom } from "./utils";
@@ -239,6 +239,7 @@ export default function ChatWidget({
   enable_client_error_reporting = true,
   enable_trigger_relocation = true,
   z_index,
+  cookieless = false,
 }: {
   api_key?: string;
   /** The public key of the embed code. The widget trades it for a visitor token. */
@@ -320,6 +321,8 @@ export default function ChatWidget({
   enable_client_error_reporting?: boolean;
   enable_trigger_relocation?: boolean;
   z_index?: number;
+  /** `cookieless="true"`: no localStorage, sessionStorage, cookies or IndexedDB. A chat lasts until the page reloads. */
+  cookieless?: boolean;
 }) {
   // Initialize session with persistence
   const sessionConfig: SessionConfig = useMemo(() => ({
@@ -327,11 +330,13 @@ export default function ChatWidget({
     idleExpiryHours: idle_expiration_hours
   }), [ttl_hours, idle_expiration_hours]);
 
-  // Run once at mount. A call in the render body writes to localStorage on each
+  // The session store is chosen at mount: localStorage, or memory in cookieless mode.
+  const [store] = useState(() => sessionStore(cookieless));
+  // Run once at mount. A call in the render body writes to the store on each
   // render, and with a session_id prop it resets the stored history each time.
   // flow_id and session_id are read at mount only.
   const [sessionData] = useState(() =>
-    SessionStorage.getOrCreateSession(flow_id, session_id, sessionConfig)
+    store.getOrCreateSession(flow_id, session_id, sessionConfig)
   );
 
   const { headerIcon, onImageError: onHeaderIconError } = useHeaderIconOverride({
@@ -433,9 +438,9 @@ export default function ChatWidget({
   useEffect(() => {
     // Don't auto-save if we're in the middle of clearing a session
     if (!isClearing && messages.length > 0) {
-      SessionStorage.updateMessages(flow_id, messages);
+      store.updateMessages(flow_id, messages);
     }
-  }, [messages, flow_id, isClearing]);
+  }, [messages, flow_id, isClearing, store]);
 
   useEffect(() => {
     const trigger = triggerRef.current;
@@ -462,7 +467,7 @@ export default function ChatWidget({
       let exposure = closedHintExposureRef.current;
       if (!exposure) {
         // Hidden responsive embeds must check again when they become visible.
-        if (closed_widget_hint_show_once && ClosedWidgetHintStorage.hasBeenShown(flow_id)) {
+        if (closed_widget_hint_show_once && ClosedWidgetHintStorage.hasBeenShown(flow_id, cookieless)) {
           setShowClosedWidgetHint(false);
           return;
         }
@@ -475,7 +480,7 @@ export default function ChatWidget({
             ? Date.now() + closed_widget_hint_auto_hide_ms : null,
         };
         closedHintExposureRef.current = exposure;
-        if (closed_widget_hint_show_once) ClosedWidgetHintStorage.markShown(flow_id);
+        if (closed_widget_hint_show_once) ClosedWidgetHintStorage.markShown(flow_id, cookieless);
       }
 
       // Keep the original deadline through observer updates and StrictMode replay.
@@ -489,7 +494,7 @@ export default function ChatWidget({
       stopWatching();
       if (timeout !== undefined) clearTimeout(timeout);
     };
-  }, [open, closed_widget_hint_text, closedWidgetHintTextProp, show_closed_widget_hint, closed_widget_hint_auto_hide_ms, closed_widget_hint_show_once, flow_id]);
+  }, [open, closed_widget_hint_text, closedWidgetHintTextProp, show_closed_widget_hint, closed_widget_hint_auto_hide_ms, closed_widget_hint_show_once, flow_id, cookieless]);
 
   // Function to start a new session
   const startNewSession = useCallback(() => {
@@ -500,10 +505,10 @@ export default function ChatWidget({
     setIsClearing(true);
 
     // Clear current session
-    SessionStorage.clearSession(flow_id);
+    store.clearSession(flow_id);
 
     // Create new session
-    const newSessionData = SessionStorage.getOrCreateSession(flow_id, undefined, sessionConfig);
+    const newSessionData = store.getOrCreateSession(flow_id, undefined, sessionConfig);
 
     // Update component state
     sessionId.current = newSessionData.sessionId;
@@ -515,18 +520,18 @@ export default function ChatWidget({
       setIsClearing(false);
       setIsRefreshingSession(false);
     }, 500); // Show loading message for at least 500ms for better UX
-  }, [flow_id, sessionConfig]);
+  }, [flow_id, sessionConfig, store]);
 
   // Function to validate if current session is still valid
   const validateSession = useCallback((): boolean => {
-    const storedSession = SessionStorage.getStoredSession(flow_id);
+    const storedSession = store.getStoredSession(flow_id);
     if (!storedSession) {
       return false; // No session found
     }
 
     // Check if session is expired
-    return !SessionStorage.isSessionExpired(storedSession, sessionConfig);
-  }, [flow_id, sessionConfig]);
+    return !store.isSessionExpired(storedSession, sessionConfig);
+  }, [flow_id, sessionConfig, store]);
 
   const setOpenWithSessionValidation = useCallback((isOpen: boolean) => {
     const isValid = validateSession();
@@ -4979,6 +4984,7 @@ input::-ms-input-placeholder { /* Microsoft Edge */
         <ChatWindow
           api_key={api_key}
           publishable_key={publishable_key}
+          cookieless={cookieless}
           hostUrl={host_url}
           flowId={flow_id}
           messages={messages}
