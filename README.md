@@ -720,6 +720,22 @@ Use the widget API to customize your widget:
   - Required: No
   - Description: Customizes the color of hyperlinks inside bot messages and markdown content (hex code or CSS color). The color is applied to link states (normal, hover, visited) with automatic hover opacity adjustment for better user interaction. Accepts any valid CSS color format including hex codes (e.g., "#0066CC"), RGB values, or color names.
 
+## Cookieless mode
+
+Set `cookieless="true"` when the page may not store anything without the visitor's consent:
+
+```html
+<punku-chat host_url="https://api.example.com" flow_id="your-flow-id" publishable_key="pk_your-public-key" cookieless="true"></punku-chat>
+```
+
+- The widget then never reads or writes localStorage, sessionStorage, cookies or IndexedDB.
+- The chat lives in memory. A reload or a new page starts an empty chat, which asks the server for a new visitor token.
+- The look of an embed code with a public key is not kept for the next page, so every page waits briefly for it, as on a first visit.
+- A closed-widget hint with `closed_widget_hint_show_once` shows once per page, not once per browser session.
+- The widget sets no cookies. Its requests to a server on another site carry none: they use `credentials: "omit"` or the browser default `same-origin`.
+
+Without the attribute, nothing changes: the chat session stays in localStorage for the next page.
+
 ## Header and input bar
 
 The header is one row: the header icon, the title with the online status and "Powered by" under it, and the actions on the right. The actions are "New conversation" and, on phones and tablets (or with `show_close_button_on_desktop`), "Close chat". A new conversation also clears the text in the input field. With `button_color`, the header takes that colour, as before.
