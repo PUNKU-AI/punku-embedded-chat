@@ -25,7 +25,7 @@ import { markdownToPlainText } from "./plainText";
 import { sendMessage, streamMessage } from "../../controllers";
 import { createBackendStreamError, isInsufficientCredits } from "../../controllers/backendError";
 import { isWidgetNotAllowed } from "../../controllers/widgetAuth";
-import { SessionStorage } from "../../utils/sessionStorage";
+import { sessionStore } from "../../utils/sessionStorage";
 import type { StreamTerminal } from "../../controllers";
 import ChatMessagePlaceholder from "../../chatPlaceholder";
 import PunkuLogo from "../../components/PunkuLogo";
@@ -128,6 +128,7 @@ const createStreamError = (message: string, code: string) =>
 export default function ChatWindow({
   api_key,
   publishable_key,
+  cookieless = false,
   flowId,
   hostUrl,
   updateLastMessage,
@@ -208,6 +209,8 @@ export default function ChatWindow({
 }: {
   api_key?: string;
   publishable_key?: string;
+  /** Cookieless mode: the session lives in memory (see `sessionStore`). */
+  cookieless?: boolean;
   output_type: string,
   input_type: string,
   output_component?: string,
@@ -424,8 +427,8 @@ export default function ChatWindow({
   const adoptServerSession = useCallback((serverSessionId: string) => {
     if (!serverSessionId || sessionId.current === serverSessionId) return;
     sessionId.current = serverSessionId;
-    SessionStorage.updateSessionId(flowId, serverSessionId);
-  }, [flowId, sessionId]);
+    sessionStore(cookieless).updateSessionId(flowId, serverSessionId);
+  }, [cookieless, flowId, sessionId]);
   // The log does not announce changes: the status region tells that a new
   // conversation starts. Not in a chat that closes. A send that found the
   // session expired keeps its own status too.
@@ -507,7 +510,7 @@ export default function ChatWindow({
     announce(t.typing);
 
     if (!enable_streaming) {
-      sendMessage(hostUrl, flowId, message, input_type, output_type, sessionId, output_component, tweaks, api_key, additional_headers, publishable_key)
+      sendMessage(hostUrl, flowId, message, input_type, output_type, sessionId, output_component, tweaks, api_key, additional_headers, publishable_key, cookieless)
         .then((res) => {
           const answers: string[] = [];
 
@@ -749,7 +752,8 @@ export default function ChatWindow({
         (error) => {
           handleStreamError(error);
         },
-        publishable_key
+        publishable_key,
+        cookieless
       ).catch((error) => {
         handleStreamError(error);
       });
@@ -761,6 +765,7 @@ export default function ChatWindow({
     adoptServerSession,
     announce,
     api_key,
+    cookieless,
     enable_streaming,
     flowId,
     hostUrl,
@@ -1805,6 +1810,7 @@ export default function ChatWindow({
               feedback={undefined}
               api_key={api_key}
               publishable_key={publishable_key}
+              cookieless={cookieless}
               flow_id={flowId}
               session_ref={sessionId}
               additional_headers={additional_headers}
@@ -1875,6 +1881,7 @@ export default function ChatWindow({
                 error={message.error}
                 api_key={api_key}
                 publishable_key={publishable_key}
+                cookieless={cookieless}
                 flow_id={flowId}
                 session_ref={sessionId}
                 additional_headers={additional_headers}
