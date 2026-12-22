@@ -1,4 +1,4 @@
-import { SessionStorage } from "../utils/sessionStorage";
+import { sessionStore } from "../utils/sessionStorage";
 import { createHttpError } from "./backendError";
 
 /*
@@ -46,6 +46,8 @@ export interface WidgetCredentials {
   apiKey?: string;
   // The page's extra headers (`additional_headers`). A proxy in front of the server may need them.
   additionalHeaders?: Record<string, string>;
+  // Cookieless mode: the session lives in memory, never in browser storage.
+  cookieless?: boolean;
 }
 
 export interface WidgetAuthHeaders {
@@ -99,7 +101,7 @@ function adoptSession(credentials: WidgetCredentials, sessionId: string): void {
     return;
   }
   credentials.sessionId.current = sessionId;
-  SessionStorage.updateSessionId(credentials.flowId, sessionId);
+  sessionStore(credentials.cookieless).updateSessionId(credentials.flowId, sessionId);
 }
 
 function directKey(credentials: WidgetCredentials): WidgetAuthHeaders {
