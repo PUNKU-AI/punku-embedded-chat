@@ -136,6 +136,13 @@ up to the screen width. On such a page, the widget normally lays out at the
 real screen size. A relocated trigger uses page coordinates, so while the
 trigger is relocated, the widget uses the unscaled page layout instead.
 
+### Cookieless mode
+
+The global API works the same with `cookieless="true"` on the element. The
+chat it controls lives in memory only: a reload or a new page starts an empty
+chat, and the widget stores nothing in the browser (see "Cookieless mode" in
+`README.md`).
+
 ### 4. Example Testing Script
 <script>
     // Wait for the widget to load
